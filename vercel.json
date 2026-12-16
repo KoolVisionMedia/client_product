@@ -1,5 +1,22 @@
 {
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/floor-plans",
+      "destination": "/floorplans",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact-us",
+      "permanent": true
+    },
+    {
+      "source": "/homes-for-sale",
+      "destination": "/listings",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/index-(.*)",

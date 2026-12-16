@@ -18,7 +18,17 @@ export default function Hero() {
     const canPlay =
       window.matchMedia('(min-width: 768px)').matches &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (canPlay) setShowVideo(true);
+    if (!canPlay) return;
+    // Wait until the page has finished loading (poster, fonts, scripts) before
+    // starting the multi-MB video download, so it never competes with the
+    // first paint. The poster image covers the hero until then.
+    const start = () => setShowVideo(true);
+    if (document.readyState === 'complete') {
+      start();
+      return;
+    }
+    window.addEventListener('load', start, { once: true });
+    return () => window.removeEventListener('load', start);
   }, []);
 
   // The hero video plays continuously while it's on screen. We only pause it
@@ -69,7 +79,7 @@ export default function Hero() {
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
             >
-              <source src="/background-video-v4.mp4" type="video/mp4" />
+              <source src="/background-video-v5.mp4" type="video/mp4" />
             </video>
           )}
           {showVideo && (

@@ -751,7 +751,9 @@ function HeroVideo() {
             muted
             playsInline
             autoPlay={i === 0}
-            preload={i === index || i === next ? 'auto' : 'none'}
+            // The next clip only starts buffering once the current one is playing, so the
+            // first clip gets the whole connection on page load.
+            preload={i === index || (i === next && live === index) ? 'auto' : 'none'}
             poster={clip.poster}
             onPlaying={i === index ? () => { setPlaying(true); setLive(i); } : undefined}
             onTransitionEnd={(e) => {
