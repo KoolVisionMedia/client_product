@@ -141,6 +141,12 @@ export default function Plan3DModal({ request, onClose, onRequestBooklet, onPlan
         allow="fullscreen"
         tabIndex={phase === 'live' ? 0 : -1}
       />
+      <p className="fp3d-note">
+        <span className="fp3d-note-lg">
+          Illustrated 3D model. Sizes, layouts and finishes are approximate and may differ from the finished home.
+        </span>
+        <span className="fp3d-note-sm">Illustration only. Details may differ from the finished home.</span>
+      </p>
       {phase !== 'live' && (
         <div className={`fp3d-cover${phase === 'ready' ? ' is-leaving' : ''}`}>
           <img

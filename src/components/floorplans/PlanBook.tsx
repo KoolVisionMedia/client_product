@@ -322,9 +322,9 @@ function PlanLeft({
   const first = plan.id === PLANS[0].id;
   const caption =
     view === 'inside'
-      ? `The ${plan.short} with its roof lifted off, drawn from the 3D model.`
+      ? `The ${plan.short} with its roof lifted off. An illustration from the 3D model.`
       : view === 'outside'
-        ? `The ${plan.short} from the street, drawn from the 3D model.`
+        ? `The ${plan.short} from the street. An illustration from the 3D model.`
         : `${plan.photos[0].caption}.`;
   const thumbs = plan.photos.slice(1, 5);
   return (

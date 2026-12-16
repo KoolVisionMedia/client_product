@@ -175,10 +175,7 @@ export default function Floorplans() {
         <div className="fp-wrap">
           <header className="fp-intro">
             <h1 id="fp-h1">Floor plans you can step inside</h1>
-            <p>
-              Five Homefront plans are open here in full. Turn the pages, walk each one in 3D and see it built. Four more are in the
-              booklet.
-            </p>
+            <p>Turn the pages, walk through each home in 3D, then see it built. Four more plans come in the booklet.</p>
           </header>
           <script dangerouslySetInnerHTML={{ __html: WAIT_SCRIPT }} />
           <div ref={bookRef} className="fp-book-anchor">
@@ -204,8 +201,9 @@ export default function Floorplans() {
       <footer className="fp-fine">
         <div className="fp-wrap">
           <p>
-            The 3D models are illustrated from the plan drawings. Sizes and finishes are close but not exact, and the official floor
-            plan is the final word.
+            The 3D models, and the pictures and room drawings made from them, are illustrations to help you picture each home.
+            They are approximate, not exact: room sizes, layouts, finishes and furnishings may differ from the finished home. The
+            official floor plan is the final word.
           </p>
           <a href="https://koolvisiondesign.com" target="_blank" rel="noopener" className="fp-credit">
             <img src={`${EXPLORER_BASE}img/kvd-logo.png`} alt="" height={19} loading="lazy" decoding="async" />

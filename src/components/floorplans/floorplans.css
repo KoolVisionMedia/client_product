@@ -116,13 +116,19 @@
 /* ==========================================================================
    The stage and the plan book
    ========================================================================== */
-/* --bh is the book's height: as tall as the window allows, but never taller than a spread
-   of 2.3:1 that fits the window's width. */
+/* The title block grows with the window (--top, --h1, --lede, --gap), and the book takes the
+   height that is left: --bh is as tall as the window allows, but never taller than a spread
+   of 2.3:1 that fits the window's width. --above is everything over the book, tabs included. */
 .fp-stage {
   --pad: clamp(1rem, 3vw, 2.5rem);
-  --bh: clamp(30rem, min(calc(100svh - 17rem), calc((100vw - 2 * var(--pad)) / 2.3)), 52rem);
+  --top: clamp(6.25rem, 2rem + 8.5vh, 10.5rem);
+  --h1: clamp(2rem, 1rem + 2.6vw, 4.6rem);
+  --lede: clamp(0.95rem, 0.9rem + 0.3vw, 1.3rem);
+  --gap: clamp(1.25rem, 3vh, 2.6rem);
+  --above: calc(var(--top) + var(--h1) * 1.06 + 0.7rem + var(--lede) * 1.55 + var(--gap) + 3.3rem);
+  --bh: clamp(30rem, min(calc(100svh - var(--above) - 1.5rem), calc((100vw - 2 * var(--pad)) / 2.3)), 54rem);
   position: relative;
-  padding: 6.5rem var(--pad) clamp(2.5rem, 5vw, 4.5rem);
+  padding: var(--top) var(--pad) clamp(2.5rem, 5vw, 4.5rem);
   background: radial-gradient(120% 85% at 50% 44%, #38452f 0%, #263023 52%, #1b2518 100%);
   color: var(--cream);
   overflow: clip;
@@ -133,23 +139,21 @@
   padding: 0;
 }
 .fp-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem 3rem;
-  margin-bottom: clamp(1.1rem, 2vw, 1.75rem);
+  margin-bottom: var(--gap);
 }
 .fp-intro h1 {
-  font: 500 clamp(2rem, 1.1rem + 2.5vw, 3.3rem) / 1.06 var(--serif);
-  letter-spacing: -0.012em;
+  font: 500 var(--h1) / 1.06 var(--serif);
+  letter-spacing: -0.016em;
   color: var(--cream);
+  text-wrap: balance;
 }
 .fp-intro p {
-  max-width: 30rem;
-  font-size: clamp(0.9rem, 0.85rem + 0.2vw, 1.02rem);
-  line-height: 1.6;
-  color: rgba(244, 241, 230, 0.76);
+  max-width: 54em;
+  margin-top: 0.7rem;
+  font-size: var(--lede);
+  line-height: 1.55;
+  color: rgba(244, 241, 230, 0.78);
+  text-wrap: pretty;
 }
 .fp-book-anchor {
   scroll-margin-top: 5.5rem;
@@ -234,7 +238,7 @@
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font-size: clamp(13px, 2.4cqh, 19px);
+  font-size: clamp(13px, 2.4cqh, 20px);
 }
 .fp-page--left {
   border-radius: 4px 0 0 4px;
@@ -387,7 +391,7 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
   background: linear-gradient(90deg, #1d251a 0, #2c3628 4.6%, #263023 5%, #303b2b 30%, #2c3628 100%);
   box-shadow: 0 34px 60px -30px rgba(0, 0, 0, 0.7);
   color: var(--gold-light);
-  font-size: clamp(13px, 2.4cqh, 19px);
+  font-size: clamp(13px, 2.4cqh, 20px);
 }
 .fp-coverart::before {
   content: "";
@@ -772,12 +776,6 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
   .fp-stage > .fp-wrap {
     width: min(100%, 40rem);
   }
-  .fp-intro {
-    display: block;
-  }
-  .fp-intro p {
-    margin-top: 0.7rem;
-  }
   .fp-tabs {
     margin-inline: calc(-1 * var(--pad));
     padding-inline: var(--pad);
@@ -930,6 +928,12 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
     transform: rotateY(86deg);
   }
 }
+/* Phone-width photo tiles are too small for an icon over a two-line label. */
+@media (max-width: 560px) {
+  .fp-thumbs-all svg {
+    display: none;
+  }
+}
 @media (max-width: 420px) {
   .fp-views button {
     padding-inline: 0.6em;
@@ -949,7 +953,6 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* short laptop screens: give the height to the book */
 /* Tablets: the tabs fit across the book, so they sit on it instead of scrolling sideways. */
 @media (min-width: 700px) and (max-width: 959px) {
   .fp-tabs {
@@ -965,13 +968,24 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
   }
 }
 
+/* A narrow spread has narrow pages, so the book stands a little taller to hold its words. */
+@media (min-width: 960px) and (max-width: 1099px) and (min-height: 781px) {
+  .fp-stage {
+    --bh: clamp(32.5rem, min(calc(100svh - var(--above) - 1.5rem), calc((100vw - 2 * var(--pad)) / 2.3)), 54rem);
+  }
+}
+
+/* Short laptop screens: give the height to the book. */
 @media (min-width: 960px) and (max-height: 780px) {
   .fp-stage {
     --bh: clamp(25rem, min(calc(100svh - 13.75rem), calc((100vw - 2 * var(--pad)) / 2.3)), 52rem);
     padding-top: 5.9rem;
   }
   .fp-intro {
-    flex-wrap: nowrap;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 3rem;
     margin-bottom: 0.9rem;
   }
   .fp-intro h1 {
@@ -979,14 +993,16 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
     font-size: 2.1rem;
   }
   .fp-intro p {
-    max-width: 34rem;
+    max-width: 27rem;
+    margin-top: 0;
     font-size: 0.86rem;
     line-height: 1.5;
+    text-wrap: balance;
   }
   /* a shorter book sets its pages in slightly smaller type, so the whole spread stays in view */
   .fp-page,
   .fp-coverart {
-    font-size: clamp(11.5px, 2.4cqh, 19px);
+    font-size: clamp(11.5px, 2.4cqh, 20px);
   }
   .fp-actions {
     flex-wrap: nowrap;
@@ -1511,6 +1527,8 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
   position: fixed;
   inset: 0;
   z-index: 1000;
+  display: flex;
+  flex-direction: column;
   background: var(--dark);
   animation: fp-fadein 0.25s ease-out both;
 }
@@ -1518,12 +1536,34 @@ html[data-fp-wait] .fp-shell[data-opening] .fp-tabs {
   display: none;
 }
 .fp3d-frame {
-  position: absolute;
-  inset: 0;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   border: 0;
   background: var(--dark);
+}
+/* the small print stays in view under the model, and over the loading picture */
+.fp3d-note {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 0.32rem 0.9rem calc(0.34rem + env(safe-area-inset-bottom, 0px));
+  background: var(--dark);
+  color: rgba(244, 241, 230, 0.6);
+  font-size: 0.69rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.fp3d-note-sm {
+  display: none;
+}
+@media (max-width: 719px) {
+  .fp3d-note-lg {
+    display: none;
+  }
+  .fp3d-note-sm {
+    display: inline;
+  }
 }
 .fp3d-cover {
   position: absolute;
