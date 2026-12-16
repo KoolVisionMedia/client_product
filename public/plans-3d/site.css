@@ -1,0 +1,17 @@
+/* Homefront site layer for the 3D plan explorer.
+   Fonts come from the site's own files (no third-party font request), and the
+   rules under html.embed only apply when the explorer runs inside the floor plans page. */
+@font-face{font-family:"Inter";font-style:normal;font-weight:300 700;font-display:swap;src:url(/fonts/inter-UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2) format("woff2")}
+@font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/playfairdisplay-nuFiD-vYSZviVYUb_rj3ij__anPXDTzYgA.woff2) format("woff2")}
+
+html.embed,html.embed body{height:100%;overflow:hidden;background:#1b2518}
+html.embed .stage{height:100%;min-height:0}
+html.embed #ed{display:none}
+/* the page around the frame shows its own loading cover for the first plan; this one covers plan switches */
+html.embed .emb-close{border:0;cursor:pointer;font-family:inherit}
+html.embed .emb-close:hover{background:#fff}
+@media (max-width:860px){
+  html.embed .emb-close span{display:none}
+  html.embed .emb-close{padding:11px}
+  html.embed .who .seal{display:none}
+}

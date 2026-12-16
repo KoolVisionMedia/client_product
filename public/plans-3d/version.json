@@ -1,0 +1,12 @@
+{
+  "tag": "1126hk2",
+  "siteLayer": "s1",
+  "plans": [
+    "cypress",
+    "dogwood",
+    "harmony",
+    "magnolia",
+    "myrtle"
+  ],
+  "syncedFrom": "KoolVisionMedia/homefront-3d-plans"
+}
