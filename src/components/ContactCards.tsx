@@ -31,7 +31,7 @@ const cardsData = [
   {
     id: 'hours',
     title: 'Opening Hours',
-    value: 'Mon - Fri: 8am - 5pm',
+    value: 'Mon - Fri: 9am - 4pm',
     icon: Clock,
     actionText: 'Schedule a Call',
     actionHref: '#contact-form',

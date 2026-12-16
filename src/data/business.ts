@@ -54,7 +54,7 @@ export const BUSINESS = {
     'Home warranties',
   ],
   priceRange: '$$$',
-  openingHours: 'Mo-Fr 08:00-17:00',
+  openingHours: 'Mo-Fr 09:00-16:00',
   contactPoint: {
     '@type': 'ContactPoint',
     contactType: 'sales',
