@@ -716,7 +716,7 @@ html[data-fp-wait] .fp-mini {
   border: 1px solid var(--rule);
   background: none;
   color: var(--ink);
-  font-size: max(0.72em, 10.5px);
+  font-size: max(0.72em, 11px);
   line-height: 1.15;
   text-align: center;
   transition: background-color 0.2s;
@@ -967,6 +967,7 @@ html[data-fp-wait] .fp-mini {
     font-size: var(--lede);
   }
   .fp-offer .fp-btn {
+    max-width: 100%;
     min-height: 2.75rem;
     margin-top: 0.7rem;
   }
@@ -1064,6 +1065,9 @@ html[data-fp-wait] .fp-mini {
   .fp-thumbs {
     padding: 0.9em 1.35em 0.4em;
   }
+  .fp-thumbs .fp-thumbs-all {
+    font-size: 0.75rem;
+  }
   .fp-actions .fp-btn {
     flex: 1 1 12rem;
   }
@@ -1157,6 +1161,18 @@ html[data-fp-wait] .fp-mini {
     transform: rotateY(86deg);
   }
 }
+/* The narrowest phones: the booklet button and its cover take a little less room, so the
+   button stays inside the screen. */
+@media (max-width: 380px) {
+  .fp-offer {
+    --mini-h: 6.2rem;
+    gap: 0.95rem;
+  }
+  .fp-offer .fp-btn {
+    padding-inline: 1.05rem;
+    letter-spacing: 0.15em;
+  }
+}
 /* Phone-width photo tiles are too small for an icon over a two-line label. */
 @media (max-width: 560px) {
   .fp-thumbs-all svg {
@@ -1204,8 +1220,10 @@ html[data-fp-wait] .fp-mini {
 /* Short laptop screens: give the height to the book. */
 @media (min-width: 960px) and (max-height: 780px) {
   .fp-stage {
-    --bh: clamp(25rem, min(calc(100svh - 13.75rem), calc((100vw - 2 * var(--pad)) / 2.3)), 52rem);
-    padding-top: 5.9rem;
+    /* a little air under the menu bar as soon as the screen has any height to spare */
+    --air: clamp(0px, calc((100svh - 620px) * 0.14), 0.75rem);
+    --bh: clamp(25rem, min(calc(100svh - 13.75rem - var(--air)), calc((100vw - 2 * var(--pad)) / 2.3)), 52rem);
+    padding-top: calc(5.9rem + var(--air));
   }
   /* one row: the title, and the booklet offer in a line at the right */
   .fp-stage {
@@ -2026,6 +2044,56 @@ html[data-fp-wait] .fp-mini {
   .fp-lb-fig img,
   .fp-lb-fig video {
     max-height: calc(100svh - 13rem);
+  }
+}
+
+/* ==========================================================================
+   Touch screens: a finger needs a bigger target than a mouse pointer does, and it leaves
+   no hover behind when it lifts
+   ========================================================================== */
+@media (pointer: coarse) {
+  .fp-views button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .fp-switch button,
+  .fp-roomlist button {
+    min-height: 40px;
+  }
+  .fp-credit {
+    padding-block: 0.65rem;
+  }
+  /* a link in a sentence keeps its line: the padding only widens where a tap lands */
+  .fp-head p a {
+    padding-block: 0.6em;
+  }
+}
+/* in the single-page layout the book is as tall as it needs to be, so its page-turn links
+   can grow too */
+@media (pointer: coarse) and (max-width: 959px), (pointer: coarse) and (max-height: 599px) {
+  .fp-pager button {
+    min-height: 40px;
+  }
+}
+/* a tablet held sideways lands in the short-screen layout, where the booklet form is
+   squeezed for a mouse: give a finger the full-height fields back when the page has room */
+@media (pointer: coarse) and (min-width: 960px) and (min-height: 680px) and (max-height: 780px) {
+  .fp-field input {
+    height: 2.75rem;
+  }
+  .fp-form .fp-btn {
+    min-height: 2.75rem;
+  }
+}
+@media (hover: none) {
+  .fp-thumbs button:hover img,
+  .fp-mosaic button:hover img,
+  .fp-prints button:hover img {
+    transform: none;
+  }
+  .fp-handout:hover img {
+    transform: rotate(1.5deg);
   }
 }
 

@@ -47,7 +47,8 @@ export default function PlanBook({ spread, still = false, onTurn, onOpen3D, onWa
   const [current, setCurrent] = useState<SpreadId>(spread);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [opened, setOpened] = useState(false);
-  const [view, setView] = useState<View>('inside');
+  // every plan opens on the house from the street (the owner's choice); the pick then carries from plan to plan
+  const [view, setView] = useState<View>('outside');
   const [lead, setLead] = useState<LeadState>({ status: 'idle', email: '' });
   const openedRef = useRef(false);
   const turnRef = useRef<Turn | null>(null);
@@ -297,8 +298,8 @@ export default function PlanBook({ spread, still = false, onTurn, onOpen3D, onWa
 /* ---------- a plan's spread ---------- */
 
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'inside', label: '3D inside' },
   { id: 'outside', label: '3D outside' },
+  { id: 'inside', label: '3D inside' },
   { id: 'photo', label: 'Finished home' },
 ];
 
@@ -338,8 +339,7 @@ function PlanLeft({
           width={1600}
           height={1000}
           alt={`3D model of ${plan.name} with the roof off, showing every furnished room`}
-          loading={first ? 'eager' : 'lazy'}
-          fetchPriority={first && live ? 'high' : undefined}
+          loading="lazy"
           decoding="async"
         />
         <img
@@ -350,7 +350,8 @@ function PlanLeft({
           width={1600}
           height={1000}
           alt={`3D model of ${plan.name} seen from the street`}
-          loading="lazy"
+          loading={first ? 'eager' : 'lazy'}
+          fetchPriority={first && live ? 'high' : undefined}
           decoding="async"
         />
         <img
