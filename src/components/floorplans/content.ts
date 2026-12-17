@@ -89,15 +89,12 @@ export const PLAN_IDS = PLANS.map((p) => p.id);
 export const planById = (id: string | null | undefined) => PLANS.find((p) => p.id === id);
 
 /**
- * The plans that are only in the booklet. Name and size are a teaser; their drawings, photos
- * and 3D models are deliberately not on the site (people request the booklet to see them).
+ * How many plans are only in the booklet. They are kept a mystery on purpose (the owner asked
+ * for it): the page shows a row of question marks for each one and never a name, a size, a
+ * bedroom count, a drawing, a photo or a 3D model. People request the booklet to see them, so
+ * do not add their details back here.
  */
-export const BOOKLET_ONLY = [
-  { name: 'The Hickory', sqft: '3,018', beds: '3' },
-  { name: 'The Sycamore', sqft: '3,050', beds: '4' },
-  { name: 'The Sycamore 2', sqft: '3,150', beds: '5' },
-  { name: 'The Acacia', sqft: '4,273', beds: '5 to 6' },
-];
+export const BOOKLET_ONLY_COUNT = 4;
 
 /** From first meeting to move-in day. */
 export const BUILD_PHASES = [

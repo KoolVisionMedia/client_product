@@ -3,7 +3,7 @@ import { Box, Check, ChevronLeft, ChevronRight, Images, Lock } from 'lucide-reac
 import ButtonGlow from '../ui/ButtonGlow';
 import { planPhoto } from '../../data/floorPlanMedia';
 import { sendToFrontDesk } from '../../lib/frontDesk';
-import { BOOKLET_ONLY, PHONE, PLANS, planById, track, type Plan } from './content';
+import { BOOKLET_ONLY_COUNT, PHONE, PLANS, planById, track, type Plan } from './content';
 
 /**
  * The plan book: the top of the Floor Plans page.
@@ -238,7 +238,7 @@ export default function PlanBook({ spread, still = false, onTurn, onOpen3D, onWa
         >
           <span className="fp-tab-name">
             <Lock aria-hidden="true" className="fp-tab-lock" />
-            {BOOKLET_ONLY.length} more plans
+            {BOOKLET_ONLY_COUNT} more plans
           </span>
           <span className="fp-tab-meta">in the booklet</span>
         </button>
@@ -472,7 +472,7 @@ function PlanRight({
         )}
         <button type="button" onClick={() => onTurn(next ? next.id : BOOKLET)}>
           <span className="sr-only">Turn to </span>
-          {next ? next.name : `${BOOKLET_ONLY.length} more in the booklet`}
+          {next ? next.name : `${BOOKLET_ONLY_COUNT} more in the booklet`}
           <ChevronRight aria-hidden="true" />
         </button>
       </div>
@@ -535,19 +535,18 @@ function BookletRight({
   return (
     <div className="fp-right fp-bk-right">
       <h2 className="fp-bk-title" tabIndex={-1} data-focus>
-        {BOOKLET_ONLY.length} more plans are in the booklet
+        {BOOKLET_ONLY_COUNT} more plans are in the booklet
       </h2>
       <p className="fp-lede">
-        Our larger plans are only in the full booklet. Tell us where to send it and the Homefront Builders team will email it to you.
+        You will only find them in the full booklet. Tell us where to send it and the Homefront Builders team will email it to you.
       </p>
-      <ul className="fp-bk-list">
-        {BOOKLET_ONLY.map((p) => (
-          <li key={p.name}>
-            <Lock aria-hidden="true" />
-            <b>{p.name}</b>
-            <span>
-              {p.sqft} sq ft, {p.beds} bedrooms
-            </span>
+      {/* One sealed mark per plan and nothing about them: the picture of the title, so it is
+          hidden from assistive technology. */}
+      <ul className="fp-bk-list" aria-hidden="true">
+        {Array.from({ length: BOOKLET_ONLY_COUNT }, (_, i) => (
+          <li key={i}>
+            <Lock />
+            <span className="fp-unknown">???</span>
           </li>
         ))}
       </ul>

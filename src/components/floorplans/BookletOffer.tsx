@@ -1,5 +1,5 @@
 import ButtonGlow from '../ui/ButtonGlow';
-import { BOOKLET_ONLY, PLANS, track } from './content';
+import { BOOKLET_ONLY_COUNT, PLANS, track } from './content';
 
 /**
  * The booklet, offered beside the page title.
@@ -14,7 +14,7 @@ import { BOOKLET_ONLY, PLANS, track } from './content';
  */
 type Props = { onRequest: () => void };
 
-const TOTAL = PLANS.length + BOOKLET_ONLY.length;
+const TOTAL = PLANS.length + BOOKLET_ONLY_COUNT;
 const NUMBER = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const word = (n: number) => NUMBER[n] ?? String(n);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -42,7 +42,7 @@ export default function BookletOffer({ onRequest }: Props) {
             All {word(TOTAL)} plans, free by email.
             <span className="fp-offer-more">
               {' '}
-              {cap(word(BOOKLET_ONLY.length))} larger homes are only in the booklet.
+              {cap(word(BOOKLET_ONLY_COUNT))} of them are only in the booklet.
             </span>
           </p>
         </div>
