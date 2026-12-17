@@ -130,10 +130,12 @@
    of 2.3:1 that fits the window's width. --above is everything over the book, tabs included. */
 .fp-stage {
   --pad: clamp(1rem, 3vw, 2.5rem);
-  --top: clamp(6.25rem, 2rem + 8.5vh, 10.5rem);
+  /* room under the menu bar: a little on a laptop, where the book needs the height, and a
+     good deal more on a tall monitor */
+  --top: clamp(6.25rem, max(2rem + 8.5vh, min(25vh - 5.8rem, 13vh + 1.3rem)), 13.5rem);
   --h1: clamp(2rem, 1rem + 2.6vw, 4.6rem);
   --lede: clamp(0.95rem, 0.9rem + 0.3vw, 1.3rem);
-  --gap: clamp(1.25rem, 3vh, 2.6rem);
+  --gap: clamp(1.25rem, max(3vh, 6.65vh - 1.75rem), 3.6rem);
   --above: calc(var(--top) + var(--h1) * 1.06 + 0.7rem + var(--lede) * 1.55 + var(--gap) + 3.3rem);
   --bh: clamp(30rem, min(calc(100svh - var(--above) - 1.5rem), calc((100vw - 2 * var(--pad)) / 2.3)), 54rem);
   position: relative;
@@ -148,7 +150,7 @@
     radial-gradient(125% 96% at 50% 42%, rgba(11, 17, 10, 0) 40%, rgba(11, 17, 10, 0.66) 100%),
     radial-gradient(54rem 30rem at 10% -5rem, rgba(214, 180, 112, 0.2), rgba(214, 180, 112, 0) 72%),
     var(--grid),
-    linear-gradient(180deg, #182317 0, #182317 calc(var(--shade) - 8rem), rgba(24, 35, 23, 0) var(--shade)),
+    linear-gradient(180deg, #182317 0, #182317 calc(var(--shade) - 5rem), rgba(24, 35, 23, 0) var(--shade)),
     url("/assets/floorplans/bg/plan-lines.svg"),
     radial-gradient(72% 64% at 50% 62%, #4b6142 0%, rgba(75, 97, 66, 0) 76%),
     linear-gradient(180deg, #162015 0%, #25331f 46%, #1a2617 100%);
@@ -187,10 +189,12 @@
 
 /* ---------- the booklet, offered beside the title (BookletOffer.tsx) ----------
    The booklet's cover stands at the right of the title block, slipped in behind the plan book:
-   it runs down past the tabs and its foot is hidden by the book's top edge. --mini-h is the
-   room between the menu bar and the book, plus the part that is tucked away. */
+   it runs down past the tabs and its foot is hidden by the book's top edge. Its top is level
+   with the title (--mini-top), clear of the menu bar, and --mini-h runs from there to the
+   book, plus the part that is tucked away. */
 .fp-offer {
-  --mini-h: calc(var(--above) - 6.5rem + var(--tuck));
+  --mini-top: max(6.9rem, calc(var(--top) - 0.6rem));
+  --mini-h: calc(var(--above) - var(--mini-top) + var(--tuck));
   --tuck: 1.25rem;
   position: absolute;
   right: 0;
@@ -204,8 +208,9 @@
   display: grid;
   grid-template-columns: max-content;
   justify-items: start;
-  /* sits just above the gold tab, which is under it at the book's right corner */
-  margin-bottom: calc(1rem - var(--gap));
+  /* sits above the gold tab, which is under it at the book's right corner, and lifts further
+     clear of it as the gap under the title grows */
+  margin-bottom: calc(max(1rem, var(--gap) * 0.62) - var(--gap));
 }
 .fp-offer-words {
   justify-self: stretch;
