@@ -3,6 +3,7 @@ import SEO from '../components/SEO';
 import { floorPlans } from '../data/floorPlans';
 import { planPhoto } from '../data/floorPlanMedia';
 import PlanBook, { BOOKLET, type SpreadId } from '../components/floorplans/PlanBook';
+import BookletOffer from '../components/floorplans/BookletOffer';
 import PlanRooms from '../components/floorplans/PlanRooms';
 import PlanGallery from '../components/floorplans/PlanGallery';
 import PlanIndex from '../components/floorplans/PlanIndex';
@@ -16,8 +17,9 @@ import '../components/floorplans/floorplans.css';
 /**
  * The Floor Plans page.
  *
- *  1. The plan book (PlanBook): one spread per published plan, opened by a cover that swings
- *     back on load, plus the pages that are only in the booklet, where the request form is.
+ *  1. The title, with the booklet offered beside it (BookletOffer), and the plan book
+ *     (PlanBook): one spread per published plan, opened by a cover that swings back on load,
+ *     plus the pages that are only in the booklet, where the request form is.
  *  2. Room by room (PlanRooms): the plan as a clickable drawing, each room with a photo.
  *  3. A finished home (PlanGallery): photos and the video tour.
  *  4. The contents of the whole book (PlanIndex) and the ten build phases (BuildSteps).
@@ -109,9 +111,14 @@ export default function Floorplans() {
     return () => window.clearTimeout(t);
   }, []);
 
+  /** Bring the book into view, unless all of it already is (the offer beside the title sits right above it). */
   const toBook = () => {
+    const el = bookRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top >= 72 && r.bottom <= window.innerHeight) return;
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    bookRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
   };
   const showPlan = (id: string) => {
     turnTo(id);
@@ -174,8 +181,11 @@ export default function Floorplans() {
       <section className="fp-stage" aria-labelledby="fp-h1">
         <div className="fp-wrap">
           <header className="fp-intro">
-            <h1 id="fp-h1">Floor plans you can step inside</h1>
-            <p>Turn the pages, walk through each home in 3D, then see it built. Four more plans come in the booklet.</p>
+            <div className="fp-intro-text">
+              <h1 id="fp-h1">Floor plans you can step inside</h1>
+              <p>Turn the pages, walk through each home in 3D, then see it built.</p>
+            </div>
+            <BookletOffer onRequest={showBooklet} />
           </header>
           <script dangerouslySetInnerHTML={{ __html: WAIT_SCRIPT }} />
           <div ref={bookRef} className="fp-book-anchor">
