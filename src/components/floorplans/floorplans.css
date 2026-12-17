@@ -1,0 +1,2139 @@
+/* ==========================================================================
+   Floor Plans page (src/pages/Floorplans.tsx and src/components/floorplans/*)
+
+   Motion rule, same as the rest of the site (see RusticPines.tsx): only
+   `transform` and `opacity` animate. No blur, filters, backdrop-filters, masks
+   or blend modes anywhere on this page: those have failed on the owner's GPU.
+
+   The plan book has two layouts:
+     - spread: two facing pages, sized from the window's height. The pages set
+       their type in container units, so a spread scales like a printed page.
+     - single page: phones, tablets and very short windows (the media query at
+       "Single page" below, mirrored by SHEET_QUERY in PlanBook.tsx).
+   ========================================================================== */
+
+.fp {
+  --ink: #2e362c;
+  --ink-soft: #596652;
+  --dark: #1b2518;
+  --gold: #b48c36;
+  --gold-deep: #967226;
+  --gold-light: #c9a96e;
+  --paper: #f8f5ec;
+  --paper-2: #ece8da;
+  --cream: #f4f1e6;
+  --rule: rgba(46, 54, 44, 0.16);
+  /* Backdrops are still pictures and gradients, painted once: a paper grain that also hides
+     banding in the dark greens, and a drafting grid (every line, then every fifth). */
+  --grain: url("/assets/floorplans/bg/grain.png");
+  --grain-paper: url("/assets/floorplans/bg/grain-paper.png");
+  --grid: linear-gradient(rgba(244, 241, 230, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 241, 230, 0.028) 1px, transparent 1px),
+    linear-gradient(rgba(244, 241, 230, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(244, 241, 230, 0.04) 1px, transparent 1px);
+  --grid-size: 2rem 2rem, 2rem 2rem, 10rem 10rem, 10rem 10rem;
+  --serif: "Playfair Display", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  background: #fafaf5;
+  color: var(--ink);
+  font-family: var(--sans);
+}
+.fp :focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.fp [data-focus]:focus {
+  outline: none;
+}
+
+.fp-wrap {
+  width: 100%;
+  max-width: clamp(1400px, 87.5vw, 2240px);
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+.fp-sec {
+  padding-block: clamp(3.5rem, 7vw, 6.5rem);
+}
+.fp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 3rem;
+  margin-bottom: clamp(1.75rem, 3vw, 2.75rem);
+}
+.fp-head h2 {
+  font: 500 clamp(1.8rem, 1.2rem + 1.9vw, 2.9rem) / 1.1 var(--serif);
+  letter-spacing: -0.012em;
+}
+.fp-head p {
+  margin-top: 0.7rem;
+  max-width: 40rem;
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.fp-head a {
+  color: var(--gold-deep);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Buttons: the site's label style (small caps-spaced Inter) */
+.fp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 2.9rem;
+  padding: 0.3rem 1.6rem;
+  border-radius: 4px;
+  font: 600 0.7rem/1.25 var(--sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.fp-btn--gold {
+  background: var(--gold);
+  color: #fff;
+}
+.fp-btn--gold:hover {
+  background: var(--gold-deep);
+}
+.fp-btn--line {
+  border: 1px solid rgba(46, 54, 44, 0.42);
+  color: var(--ink);
+}
+.fp-btn--line:hover {
+  border-color: var(--ink);
+  background: rgba(46, 54, 44, 0.05);
+}
+.fp-btn:disabled {
+  opacity: 0.6;
+}
+
+/* pictures swapped in after load fade up once they have arrived (FadeImg.tsx) */
+.fp-fade {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.fp-fade[data-ready] {
+  opacity: 1;
+}
+
+/* ==========================================================================
+   The stage and the plan book
+   ========================================================================== */
+/* The title block grows with the window (--top, --h1, --lede, --gap), and the book takes the
+   height that is left: --bh is as tall as the window allows, but never taller than a spread
+   of 2.3:1 that fits the window's width. --above is everything over the book, tabs included. */
+.fp-stage {
+  --pad: clamp(1rem, 3vw, 2.5rem);
+  /* room under the menu bar: a little on a laptop, where the book needs the height, and a
+     good deal more on a tall monitor */
+  --top: clamp(6.25rem, max(2rem + 8.5vh, min(25vh - 5.8rem, 13vh + 1.3rem)), 13.5rem);
+  --h1: clamp(2rem, 1rem + 2.6vw, 4.6rem);
+  --lede: clamp(0.95rem, 0.9rem + 0.3vw, 1.3rem);
+  --gap: clamp(1.25rem, max(3vh, 6.65vh - 1.75rem), 3.6rem);
+  --above: calc(var(--top) + var(--h1) * 1.06 + 0.7rem + var(--lede) * 1.55 + var(--gap) + 3.3rem);
+  --bh: clamp(30rem, min(calc(100svh - var(--above) - 1.5rem), calc((100vw - 2 * var(--pad)) / 2.3)), 54rem);
+  position: relative;
+  padding: var(--top) var(--pad) clamp(2.5rem, 5vw, 4.5rem);
+  /* A drafting table in the evening, top layer first: grain, shadow falling away at the edges,
+     a warm lamp over the title, the grid, a shade that keeps the drawing out from behind the
+     title, the Cypress plan drawn faintly on the table, and a pool of light where the book lies.
+     All of it is still: nothing here animates. */
+  --shade: calc(var(--above) + 1rem);
+  background-color: #1c2819;
+  background-image: var(--grain),
+    radial-gradient(125% 96% at 50% 42%, rgba(11, 17, 10, 0) 40%, rgba(11, 17, 10, 0.66) 100%),
+    radial-gradient(54rem 30rem at 10% -5rem, rgba(214, 180, 112, 0.2), rgba(214, 180, 112, 0) 72%),
+    var(--grid),
+    linear-gradient(180deg, #182317 0, #182317 calc(var(--shade) - 5rem), rgba(24, 35, 23, 0) var(--shade)),
+    url("/assets/floorplans/bg/plan-lines.svg"),
+    radial-gradient(72% 64% at 50% 62%, #4b6142 0%, rgba(75, 97, 66, 0) 76%),
+    linear-gradient(180deg, #162015 0%, #25331f 46%, #1a2617 100%);
+  background-size: 128px 128px, auto, auto, var(--grid-size), auto, auto 112%, auto, auto;
+  background-position: 0 0, 0 0, 0 0, 50% 0, 50% 0, 50% 0, 50% 0, 0 0, right -7rem top 42%, 0 0, 0 0;
+  background-repeat: repeat, no-repeat, no-repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  color: var(--cream);
+  overflow: clip;
+}
+.fp-stage > .fp-wrap {
+  width: min(100%, calc(var(--bh) * 2.3));
+  max-width: none;
+  padding: 0;
+  /* the title and the booklet offer share this width, so they are sized from it (cqi) */
+  container: fp-wrap / inline-size;
+}
+.fp-intro {
+  position: relative;
+  margin-bottom: var(--gap);
+}
+/* The title never takes more than about three fifths of the width: the rest is the booklet's. */
+.fp-intro h1 {
+  font: 500 min(var(--h1), 4.3cqi) / 1.06 var(--serif);
+  letter-spacing: -0.016em;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.fp-intro-text p {
+  max-width: 54em;
+  margin-top: 0.7rem;
+  font-size: var(--lede);
+  line-height: 1.55;
+  color: rgba(244, 241, 230, 0.78);
+  text-wrap: pretty;
+}
+
+/* ---------- the booklet, offered beside the title (BookletOffer.tsx) ----------
+   The booklet's cover stands at the right of the title block, slipped in behind the plan book:
+   it runs down past the tabs and its foot is hidden by the book's top edge. Its top is level
+   with the title (--mini-top), clear of the menu bar, and --mini-h runs from there to the
+   book, plus the part that is tucked away. */
+.fp-offer {
+  --mini-top: max(6.9rem, calc(var(--top) - 0.6rem));
+  --mini-h: calc(var(--above) - var(--mini-top) + var(--tuck));
+  --tuck: 1.25rem;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(1rem, 1.8cqi, 2rem);
+}
+/* as wide as its title or its button, whichever is wider; the line under the title wraps to fit */
+.fp-offer-text {
+  display: grid;
+  grid-template-columns: max-content;
+  justify-items: start;
+  /* sits above the gold tab, which is under it at the book's right corner, and lifts further
+     clear of it as the gap under the title grows */
+  margin-bottom: calc(max(1rem, var(--gap) * 0.62) - var(--gap));
+}
+.fp-offer-words {
+  justify-self: stretch;
+}
+.fp-offer-title {
+  font: 500 clamp(1.25rem, 2.1cqi, 2rem) / 1.12 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.fp-offer-sub {
+  width: 0;
+  min-width: 100%;
+  margin-top: 0.3em;
+  font-size: clamp(0.84rem, 1.2cqi, 1.1rem);
+  line-height: 1.45;
+  color: rgba(244, 241, 230, 0.76);
+}
+.fp-offer-more {
+  display: none;
+}
+.fp-offer .fp-btn {
+  min-height: 2.6rem;
+  margin-top: 0.75rem;
+  padding-inline: 1.25rem;
+  white-space: nowrap;
+}
+/* a narrow spread: the title and its line step down so the booklet keeps clear room */
+@container fp-wrap (max-width: 1100px) {
+  .fp-intro h1 {
+    font-size: min(var(--h1), 3.9cqi);
+  }
+  .fp-intro-text p {
+    font-size: min(var(--lede), 1.8cqi);
+  }
+  .fp-offer-text {
+    margin-bottom: calc(0.85rem - var(--gap));
+  }
+  .fp-offer .fp-btn {
+    min-height: 2.4rem;
+    margin-top: 0.6rem;
+  }
+}
+/* a wide spread has room for one more line about what the booklet adds */
+@container fp-wrap (min-width: 1500px) {
+  .fp-offer-sub {
+    width: auto;
+    min-width: 0;
+  }
+  .fp-offer-more {
+    display: block;
+    white-space: nowrap;
+  }
+  .fp-offer .fp-btn {
+    min-height: 2.9rem;
+    margin-top: 1rem;
+    padding-inline: 1.6rem;
+  }
+}
+.fp-mini {
+  position: relative;
+  flex: none;
+  height: var(--mini-h);
+  aspect-ratio: 594 / 919;
+  margin-bottom: calc(-1 * (var(--gap) + 3.3rem + var(--tuck)));
+  perspective: 60rem;
+  transform: rotate(-4deg);
+  transform-origin: 50% 100%;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  cursor: pointer;
+  animation: fp-mini-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 1.95s backwards;
+}
+.fp-mini-inside,
+.fp-mini-cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 1px 3px 3px 1px;
+}
+/* the first page, seen when the cover peels back */
+.fp-mini-inside {
+  background: linear-gradient(90deg, #cfc8b2 0, #efe9d8 9%, #f6f2e6 100%);
+  box-shadow: 1px 0 0 #d8d2bf, 2px 0 0 #f3efe2, 3px 0 0 #cbc4ae, 0 1.4rem 2.2rem -0.9rem rgba(0, 0, 0, 0.75),
+    0 0.3rem 0.8rem -0.2rem rgba(0, 0, 0, 0.45);
+}
+.fp-mini-cover {
+  overflow: hidden;
+  transform-origin: 0 50%;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  backface-visibility: hidden;
+}
+.fp-mini-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (hover: hover) {
+  .fp-offer:hover .fp-mini,
+  .fp-offer:focus-within .fp-mini {
+    transform: translateY(-0.6rem) rotate(-2.5deg);
+  }
+  .fp-offer:hover .fp-mini-cover,
+  .fp-offer:focus-within .fp-mini-cover {
+    transform: rotateY(-34deg);
+  }
+}
+@keyframes fp-mini-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 38%)) rotate(-4deg);
+  }
+}
+.fp-book-anchor {
+  scroll-margin-top: 5.5rem;
+}
+
+/* index tabs */
+.fp-tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.3rem;
+  padding-inline: 0.75rem;
+  /* the row's empty stretch lets a press through to the booklet standing behind it */
+  pointer-events: none;
+}
+.fp-tab {
+  pointer-events: auto;
+  display: grid;
+  gap: 0.28rem;
+  flex: none;
+  padding: 0.62rem 1.05rem 0.66rem;
+  border-radius: 6px 6px 0 0;
+  background: rgba(244, 241, 230, 0.1);
+  color: rgba(244, 241, 230, 0.86);
+  text-align: left;
+  transition: background-color 0.25s, color 0.25s;
+}
+.fp-tab:hover {
+  background: rgba(244, 241, 230, 0.18);
+  color: #fff;
+}
+.fp-tab[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+.fp-tab:focus-visible {
+  outline-offset: -3px;
+}
+.fp-tab-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: 500 1.04rem/1 var(--serif);
+  white-space: nowrap;
+}
+.fp-tab-meta {
+  font-size: 0.7rem;
+  line-height: 1;
+  opacity: 0.72;
+  white-space: nowrap;
+}
+.fp-tab-lock {
+  width: 0.82rem;
+  height: 0.82rem;
+}
+.fp-tab--sealed {
+  margin-left: auto;
+  background: var(--gold);
+  color: #fff;
+}
+.fp-tab--sealed:hover {
+  background: #c29a43;
+}
+.fp-tab--sealed .fp-tab-meta {
+  opacity: 0.9;
+}
+.fp-tab--sealed[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--gold-deep);
+}
+
+/* the spread */
+.fp-book {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: var(--bh);
+  perspective: 2600px;
+  container-type: size;
+}
+.fp-page {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(13px, 2.4cqh, 20px);
+}
+.fp-page--left {
+  border-radius: 4px 0 0 4px;
+  box-shadow: -1px 0 0 #ddd7c5, -2px 0 0 var(--paper), -3px 0 0 #d3cdb9, -4px 0 0 var(--paper), -5px 0 0 #c5bfaa,
+    0 34px 60px -30px rgba(0, 0, 0, 0.7);
+}
+.fp-page--right {
+  border-radius: 0 4px 4px 0;
+  box-shadow: 1px 0 0 #ddd7c5, 2px 0 0 var(--paper), 3px 0 0 #d3cdb9, 4px 0 0 var(--paper), 5px 0 0 #c5bfaa,
+    0 34px 60px -30px rgba(0, 0, 0, 0.7);
+}
+/* the gutter: each page darkens a little towards the spine */
+.fp-page::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8%;
+  pointer-events: none;
+}
+.fp-page--left::after {
+  right: 0;
+  background: linear-gradient(90deg, rgba(46, 54, 44, 0), rgba(46, 54, 44, 0.14));
+}
+.fp-page--right::after {
+  left: 0;
+  background: linear-gradient(90deg, rgba(46, 54, 44, 0.17), rgba(46, 54, 44, 0));
+}
+
+/* a leaf in the air: the page turning between two spreads, and the cover on load */
+.fp-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 50%;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+.fp-leaf--fwd,
+.fp-cover {
+  left: 50%;
+  transform-origin: 0 50%;
+}
+.fp-leaf--back {
+  left: 0;
+  transform-origin: 100% 50%;
+}
+.fp-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.fp-face--back {
+  transform: rotateY(180deg);
+}
+/* the leaf dims as it stands on edge */
+.fp-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #1b2518;
+  opacity: 0;
+  pointer-events: none;
+  animation: fp-shade 0.9s ease-in-out both;
+}
+.fp-leaf--fwd {
+  animation: fp-turn-fwd 0.9s cubic-bezier(0.45, 0.05, 0.25, 1) both;
+}
+.fp-leaf--back {
+  animation: fp-turn-back 0.9s cubic-bezier(0.45, 0.05, 0.25, 1) both;
+}
+/* the page being uncovered starts in the leaf's shadow */
+.fp-book[data-turning="page"] > .fp-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #1b2518;
+  pointer-events: none;
+  animation: fp-uncover 0.9s ease-out both;
+}
+@keyframes fp-turn-fwd {
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes fp-turn-back {
+  to {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes fp-shade {
+  50% {
+    opacity: 0.24;
+  }
+}
+@keyframes fp-uncover {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* the opening: the closed book sits in the middle of the stage, then the cover swings back
+   and the book slides over to make room for the left page. Pure CSS, so it plays before the
+   page's scripts have loaded. */
+.fp-cover {
+  animation: fp-turn-fwd 1.25s cubic-bezier(0.6, 0.02, 0.2, 1) 0.5s both;
+}
+.fp-cover .fp-face::after {
+  animation-duration: 1.25s;
+  animation-delay: 0.5s;
+}
+.fp-shell[data-opening] .fp-book {
+  animation: fp-book-open 1.25s cubic-bezier(0.6, 0.02, 0.2, 1) 0.5s both;
+}
+.fp-shell[data-opening] .fp-book > .fp-page--left {
+  visibility: hidden;
+}
+.fp-shell[data-opening] .fp-tabs {
+  animation: fp-rise 0.55s ease-out 1.5s both;
+}
+/* another plan was asked for in the address: stay closed until the book is on the right page */
+html[data-fp-wait] .fp-cover,
+html[data-fp-wait] .fp-cover .fp-face::after,
+html[data-fp-wait] .fp-shell[data-opening] .fp-book,
+html[data-fp-wait] .fp-shell[data-opening] .fp-tabs,
+html[data-fp-wait] .fp-mini {
+  animation-play-state: paused;
+}
+@keyframes fp-book-open {
+  from {
+    transform: translateX(-25%);
+  }
+}
+@keyframes fp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+.fp-coverart {
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(90deg, #1d251a 0, #2c3628 4.6%, #263023 5%, #303b2b 30%, #2c3628 100%);
+  box-shadow: 0 34px 60px -30px rgba(0, 0, 0, 0.7);
+  color: var(--gold-light);
+  font-size: clamp(13px, 2.4cqh, 20px);
+}
+.fp-coverart::before {
+  content: "";
+  position: absolute;
+  inset: 4.5% 5% 4.5% 9.5%;
+  border: 1px solid rgba(201, 169, 110, 0.5);
+  border-radius: 2px;
+}
+.fp-coverart-inner {
+  position: absolute;
+  inset: 0 5% 0 9.5%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.7em;
+  padding-inline: 8%;
+  text-align: center;
+}
+.fp-coverart-inner img {
+  width: min(100%, 19em);
+  height: auto;
+}
+.fp-coverart-inner span {
+  padding-top: 1.5em;
+  border-top: 1px solid rgba(201, 169, 110, 0.5);
+  font: 500 1.45em/1 var(--serif);
+  letter-spacing: 0.03em;
+}
+
+/* ---------- a plan's left page: the picture ---------- */
+.fp-left {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.fp-visual {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #c9cdbd;
+}
+.fp-visual > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fp-visual > img[hidden] {
+  display: none;
+}
+.fp-views {
+  position: absolute;
+  top: 1.1em;
+  left: 1.1em;
+  display: flex;
+  gap: 0.15em;
+  padding: 0.22em;
+  border-radius: 6px;
+  background: rgba(27, 37, 24, 0.88);
+}
+.fp-views button {
+  padding: 0.55em 0.8em;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: max(0.74em, 11px);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.2s, color 0.2s;
+}
+.fp-views button:hover {
+  color: #fff;
+}
+.fp-views button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+.fp-enter {
+  position: absolute;
+  left: 1.1em;
+  bottom: 1.1em;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.8em 1.3em 0.8em 0.95em;
+  border-radius: 6px;
+  background: var(--gold);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.65);
+}
+.fp-enter:hover {
+  background: var(--gold-deep);
+}
+.fp-enter-icon {
+  width: 1.9em;
+  height: 1.9em;
+  stroke-width: 1.4;
+}
+.fp-enter b {
+  display: block;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.fp-enter small {
+  display: block;
+  margin-top: 0.22em;
+  font-size: max(0.76em, 11px);
+  line-height: 1.1;
+  opacity: 0.9;
+}
+.fp-caption {
+  padding: 0.85em 1.5em 0;
+  color: var(--ink-soft);
+  font-size: max(0.8em, 11.5px);
+  line-height: 1.45;
+}
+.fp-thumbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5em;
+  margin-top: auto;
+  padding: 0.9em 1.5em 1.4em;
+}
+.fp-thumbs button {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--paper-2);
+}
+.fp-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fp-thumbs button:hover img {
+  transform: scale(1.06);
+}
+.fp-thumbs .fp-thumbs-all {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35em;
+  padding: 0.3em;
+  border: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font-size: max(0.72em, 11px);
+  line-height: 1.15;
+  text-align: center;
+  transition: background-color 0.2s;
+}
+.fp-thumbs .fp-thumbs-all:hover {
+  background: rgba(46, 54, 44, 0.06);
+}
+.fp-thumbs-all svg {
+  width: 1.5em;
+  height: 1.5em;
+  stroke-width: 1.5;
+}
+
+/* ---------- a plan's right page: the facts ---------- */
+.fp-right {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 2.2em 2.5em 1.3em 2.9em;
+  font-size: 1.06em;
+}
+.fp-kicker {
+  color: var(--ink-soft);
+  font-size: max(0.8em, 11.5px);
+}
+.fp-name {
+  margin-top: 0.18em;
+  font: 500 3.3em/1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.fp-statement {
+  max-width: 22em;
+  margin-top: 0.55em;
+  color: var(--ink-soft);
+  font: 400 1.28em/1.3 var(--serif);
+}
+.fp-dims {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.4em;
+  margin-top: 1.5em;
+}
+.fp-dims div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+/* each number sits on a dimension line with 45-degree ticks, as on a plan sheet */
+.fp-dims dd {
+  position: relative;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--ink);
+  font: 500 1.75em/1 var(--serif);
+  white-space: nowrap;
+}
+.fp-dims dd::before,
+.fp-dims dd::after {
+  content: "";
+  position: absolute;
+  bottom: -0.2em;
+  width: 1px;
+  height: 0.4em;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+.fp-dims dd::before {
+  left: 0.12em;
+}
+.fp-dims dd::after {
+  right: 0.12em;
+}
+.fp-dims dt {
+  margin-top: 0.55em;
+  color: var(--ink-soft);
+  font-size: max(0.76em, 11px);
+}
+.fp-lede {
+  max-width: 36em;
+  margin-top: 1.4em;
+  color: #465041;
+  font-size: 0.97em;
+  line-height: 1.62;
+}
+.fp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+  margin-top: 1.5em;
+}
+.fp-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  margin-top: auto;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--rule);
+}
+.fp-pager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.4em 0;
+  color: var(--ink-soft);
+  font-size: max(0.86em, 12px);
+  transition: color 0.2s;
+}
+.fp-pager button:hover {
+  color: var(--ink);
+}
+.fp-pager svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* ---------- the pages only the booklet has ---------- */
+.fp-bk-left {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  background: radial-gradient(90% 70% at 50% 45%, #f3efe3, #e3decd);
+}
+.fp-bk-left img {
+  width: auto;
+  height: 82cqh; /* of the book's height; the single-page layout sets its own */
+  border-radius: 2px;
+  box-shadow: 0 1.5em 2.4em -1.2em rgba(27, 37, 24, 0.6), 0 0 0 1px rgba(27, 37, 24, 0.08);
+  transform: rotate(-2deg);
+}
+.fp-bk-right {
+  justify-content: center;
+  padding-block: 1.6em;
+}
+.fp-bk-title {
+  max-width: 13em;
+  font: 500 2.05em/1.1 var(--serif);
+  letter-spacing: -0.01em;
+}
+.fp-bk-right .fp-lede {
+  margin-top: 0.8em;
+}
+.fp-bk-check {
+  display: grid;
+  place-items: center;
+  width: 3em;
+  height: 3em;
+  margin-bottom: 1.2em;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff;
+}
+.fp-bk-check svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+/* The plans that are only in the booklet are a mystery on purpose: a lock and question marks
+   for each, no names and no sizes. */
+.fp-unknown {
+  letter-spacing: 0.16em;
+}
+.fp-bk-list {
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
+  justify-content: start;
+  gap: 0.5em 1.9em;
+  margin-top: 1.1em;
+  padding-block: 0.85em;
+  border-block: 1px solid var(--rule);
+}
+/* a phone keeps the four in one row across the page, and the narrowest phones in two pairs */
+@media (max-width: 480px) {
+  .fp-bk-list {
+    justify-content: space-between;
+    column-gap: 0.4em;
+  }
+}
+@media (max-width: 380px) {
+  .fp-bk-list {
+    grid-template-columns: repeat(2, max-content);
+    justify-content: start;
+    column-gap: 2.6em;
+  }
+}
+.fp-bk-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.fp-bk-list svg {
+  width: 0.95em;
+  height: 0.95em;
+  color: var(--gold-deep);
+}
+.fp-bk-list .fp-unknown {
+  font: 500 1.15em/1.2 var(--serif);
+}
+.fp-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7em 0.9em;
+  margin-top: 1.1em;
+}
+.fp-field {
+  display: grid;
+  gap: 0.3em;
+}
+.fp-field--wide {
+  grid-column: 1 / -1;
+}
+.fp-field span {
+  color: var(--ink-soft);
+  font-size: max(0.78em, 11.5px);
+  font-weight: 500;
+}
+.fp-field input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.8rem;
+  border: 1px solid rgba(46, 54, 44, 0.34);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem; /* 16px: iPhones zoom the page on anything smaller */
+}
+.fp-field input:focus {
+  border-color: var(--ink);
+}
+.fp-form-error {
+  color: #9b2c1f;
+  font-size: max(0.85em, 12px);
+  line-height: 1.45;
+}
+.fp-form-error a {
+  text-decoration: underline;
+}
+
+/* ---------- Single page: phones, tablets, very short windows ---------- */
+@media (max-width: 959px), (max-height: 599px) {
+  .fp-stage {
+    --shade: 30rem;
+    padding-top: 6rem;
+  }
+  .fp-intro h1 {
+    font-size: var(--h1);
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .fp-intro-text p {
+    font-size: var(--lede);
+  }
+  .fp-offer .fp-btn {
+    max-width: 100%;
+    min-height: 2.75rem;
+    margin-top: 0.7rem;
+  }
+  /* the offer becomes a row of its own under the title: the booklet, then the words */
+  .fp-offer {
+    --mini-h: 7rem;
+    position: static;
+    align-items: center;
+    gap: 1.2rem;
+    margin-top: 1.2rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid rgba(244, 241, 230, 0.14);
+  }
+  .fp-offer-text {
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  .fp-offer-title {
+    font-size: 1.25rem;
+    white-space: normal;
+  }
+  .fp-offer-sub {
+    width: auto;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+  /* the same entrance as on a wide screen, only shorter: a different animation here would
+     start over, and hide the booklet again, each time a window crossed between the two layouts */
+  .fp-mini {
+    --rise: 14%;
+    margin-bottom: 0;
+    transform-origin: 50% 50%;
+  }
+  .fp-stage > .fp-wrap {
+    width: min(100%, 40rem);
+  }
+  .fp-tabs {
+    margin-inline: calc(-1 * var(--pad));
+    padding-inline: var(--pad);
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.25rem;
+  }
+  .fp-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .fp-tab--sealed {
+    margin-left: 0.4rem;
+  }
+  .fp-book {
+    display: block;
+    height: auto;
+    perspective: 1800px;
+    container-type: normal;
+  }
+  .fp-page,
+  .fp-coverart {
+    font-size: 0.9375rem;
+  }
+  .fp-page--left {
+    border-radius: 4px 4px 0 0;
+    box-shadow: none;
+  }
+  .fp-page--right {
+    border-radius: 0 0 4px 4px;
+    box-shadow: 0 30px 50px -28px rgba(0, 0, 0, 0.7);
+  }
+  .fp-page::after {
+    display: none;
+  }
+  .fp-left,
+  .fp-right {
+    height: auto;
+  }
+  .fp-right {
+    padding: 1.6em 1.35em 1.2em;
+  }
+  .fp-name {
+    font-size: 2.7em;
+  }
+  .fp-dims {
+    gap: 1em;
+  }
+  .fp-dims dd {
+    font-size: 1.5em;
+  }
+  .fp-pager {
+    margin-top: 1.6em;
+  }
+  .fp-caption {
+    padding-inline: 1.35em;
+  }
+  .fp-thumbs {
+    padding: 0.9em 1.35em 0.4em;
+  }
+  .fp-thumbs .fp-thumbs-all {
+    font-size: 0.75rem;
+  }
+  .fp-actions .fp-btn {
+    flex: 1 1 12rem;
+  }
+
+  /* the old page (or the cover) turns away as one sheet, uncovering the new one */
+  .fp-leaf,
+  .fp-leaf--fwd,
+  .fp-leaf--back,
+  .fp-cover {
+    left: 0;
+    width: 100%;
+  }
+  .fp-face {
+    display: block;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--paper);
+  }
+  .fp-face--back {
+    display: none;
+  }
+  .fp-leaf--fwd,
+  .fp-cover {
+    transform-origin: 0 35%;
+    animation-name: fp-sheet-fwd;
+    animation-duration: 0.7s;
+  }
+  .fp-leaf--back {
+    transform-origin: 100% 35%;
+    animation-name: fp-sheet-back;
+    animation-duration: 0.7s;
+  }
+  .fp-cover {
+    animation-duration: 0.95s;
+  }
+  .fp-face::after {
+    display: none;
+  }
+  .fp-shell[data-opening] .fp-book {
+    animation: none;
+  }
+  .fp-shell[data-opening] .fp-book > .fp-page--left {
+    visibility: visible;
+  }
+  .fp-shell[data-opening] .fp-tabs {
+    animation-delay: 0.9s;
+  }
+  .fp-coverart {
+    border-radius: 4px;
+    background: linear-gradient(90deg, #1d251a 0, #2c3628 3.4%, #263023 3.8%, #303b2b 30%, #2c3628 100%);
+  }
+  .fp-coverart::before {
+    inset: 1.1rem 1.1rem 1.1rem 1.9rem;
+  }
+  .fp-coverart-inner {
+    inset: 0 1.1rem 0 1.9rem;
+    align-content: start;
+    padding-top: min(28vw, 9rem);
+  }
+
+  .fp-bk-left {
+    height: auto;
+    padding: 1.5em 1.35em 0.5em;
+    background: none;
+  }
+  .fp-bk-left img {
+    height: 13rem;
+  }
+  .fp-bk-right {
+    padding-top: 1.2em;
+  }
+  .fp-bk-title {
+    font-size: 1.85em;
+  }
+}
+@keyframes fp-sheet-fwd {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotateY(-86deg);
+  }
+}
+@keyframes fp-sheet-back {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotateY(86deg);
+  }
+}
+/* The narrowest phones: the booklet button and its cover take a little less room, so the
+   button stays inside the screen. */
+@media (max-width: 380px) {
+  .fp-offer {
+    --mini-h: 6.2rem;
+    gap: 0.95rem;
+  }
+  .fp-offer .fp-btn {
+    padding-inline: 1.05rem;
+    letter-spacing: 0.15em;
+  }
+}
+/* Phone-width photo tiles are too small for an icon over a two-line label. */
+@media (max-width: 560px) {
+  .fp-thumbs-all svg {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .fp-views button {
+    padding-inline: 0.6em;
+  }
+  .fp-enter {
+    gap: 0.65em;
+    padding: 0.7em 1.1em 0.7em 0.8em;
+  }
+  .fp-enter-icon {
+    width: 1.6em;
+    height: 1.6em;
+  }
+  .fp-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Tablets: the tabs fit across the book, so they sit on it instead of scrolling sideways. */
+@media (min-width: 700px) and (max-width: 959px) {
+  .fp-tabs {
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+    overflow: visible;
+  }
+  .fp-tab {
+    padding-inline: 0.8rem;
+  }
+  .fp-tab--sealed {
+    margin-left: auto;
+  }
+}
+
+/* A narrow spread has narrow pages, so the book stands a little taller to hold its words. */
+@media (min-width: 960px) and (max-width: 1099px) and (min-height: 781px) {
+  .fp-stage {
+    --bh: clamp(32.5rem, min(calc(100svh - var(--above) - 1.5rem), calc((100vw - 2 * var(--pad)) / 2.3)), 54rem);
+  }
+}
+
+/* Short laptop screens: give the height to the book. */
+@media (min-width: 960px) and (max-height: 780px) {
+  .fp-stage {
+    /* a little air under the menu bar as soon as the screen has any height to spare */
+    --air: clamp(0px, calc((100svh - 620px) * 0.14), 0.75rem);
+    --bh: clamp(25rem, min(calc(100svh - 13.75rem - var(--air)), calc((100vw - 2 * var(--pad)) / 2.3)), 52rem);
+    padding-top: calc(5.9rem + var(--air));
+  }
+  /* one row: the title, and the booklet offer in a line at the right */
+  .fp-stage {
+    --gap: 0.9rem;
+  }
+  .fp-intro h1 {
+    font-size: min(2.1rem, 3.4cqi);
+  }
+  .fp-intro-text p {
+    display: none;
+  }
+  .fp-offer {
+    --mini-h: 7.6rem;
+    gap: 0.9rem;
+  }
+  .fp-offer-text {
+    grid-template-columns: max-content max-content;
+    align-items: center;
+    column-gap: 1rem;
+    margin-bottom: 0;
+  }
+  .fp-offer-title {
+    font-size: 1.08rem;
+  }
+  .fp-offer-sub {
+    width: auto;
+    margin-top: 0.2em;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .fp-offer .fp-btn {
+    min-height: 2.45rem;
+    margin-top: 0;
+  }
+  @container fp-wrap (max-width: 1000px) {
+    .fp-offer-words {
+      display: none;
+    }
+  }
+  /* a shorter book sets its pages in slightly smaller type, so the whole spread stays in view */
+  .fp-page,
+  .fp-coverart {
+    font-size: clamp(11.5px, 2.4cqh, 20px);
+  }
+  .fp-actions {
+    flex-wrap: nowrap;
+  }
+  .fp-actions .fp-btn {
+    min-height: 2.6rem;
+    padding-inline: 1rem;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+  .fp-bk-right {
+    padding-block: 1.1em;
+  }
+  .fp-field input {
+    height: 2.35rem;
+  }
+  .fp-form .fp-btn {
+    min-height: 2.5rem;
+  }
+}
+
+/* ==========================================================================
+   Room by room
+   ========================================================================== */
+/* The paper under the book: the stage's shadow falls across its top edge, and it lightens
+   down the page until it meets the gallery in the same tone, so there is no seam between them. */
+.fp-rooms {
+  background-color: #f6f4ea;
+  background-image: var(--grain-paper),
+    linear-gradient(180deg, rgba(27, 37, 24, 0.2) 0, rgba(27, 37, 24, 0.07) 0.8rem, rgba(27, 37, 24, 0) 3.2rem),
+    linear-gradient(180deg, #ece9db 0, #f5f2e8 24rem, #f8f6ee 100%);
+  background-size: 128px 128px, auto, auto;
+}
+.fp-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: #fff;
+  padding: 0.2rem;
+  gap: 0.15rem;
+}
+.fp-switch button {
+  padding: 0.55rem 0.95rem;
+  border-radius: 3px;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 0.2s, color 0.2s;
+}
+.fp-switch button:hover {
+  color: var(--ink);
+  background: rgba(46, 54, 44, 0.06);
+}
+.fp-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.fp-rooms-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 1fr);
+  gap: clamp(1.5rem, 3.2vw, 3.5rem);
+  align-items: start;
+}
+/* the sheet: olive ink on drafting paper. The --bp-* names are read by plansvg.js */
+.fp-sheet {
+  --bp-line: #2e362c;
+  --bp-dim: rgba(46, 54, 44, 0.5);
+  --bp-text: #3a4437;
+  --bp-hot: rgba(180, 140, 54, 0.26);
+  --bp-slab: rgba(255, 255, 255, 0.72);
+  --bp-hole: rgba(46, 54, 44, 0.1);
+  --star: #967226;
+  position: relative;
+  padding: clamp(1rem, 2.4vw, 2.25rem) clamp(1rem, 2.4vw, 2.25rem) 0;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background-color: #f6f3e8;
+  background-image: linear-gradient(rgba(46, 54, 44, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46, 54, 44, 0.055) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
+}
+.fp-sheet-host {
+  min-height: 19rem;
+}
+.fp-sheet-host .bp {
+  max-height: min(46rem, 82vh);
+  margin-inline: auto;
+}
+.fp-sheet[data-floors="1"] .fp-sheet-host .bp {
+  max-width: 52rem;
+}
+.fp-sheet .bp-tip {
+  background: var(--dark);
+  color: #fff;
+  box-shadow: none;
+}
+.fp-sheet-wait {
+  position: absolute;
+  inset: 0 0 3rem;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  text-align: center;
+}
+.fp-sheet-note {
+  margin: clamp(1rem, 2vw, 1.75rem) calc(-1 * clamp(1rem, 2.4vw, 2.25rem)) 0;
+  padding: 0.8rem clamp(1rem, 2.4vw, 2.25rem);
+  border-top: 1px solid var(--rule);
+  background: #f6f3e8;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.fp-room {
+  scroll-margin-top: 6rem;
+}
+.fp-room-photo {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--paper-2);
+}
+.fp-room-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fp-room figcaption {
+  margin-top: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.fp-room-floor {
+  margin-top: 1.5rem;
+  color: var(--gold-deep);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.fp-room h3 {
+  margin-top: 0.15rem;
+  font: 500 clamp(1.6rem, 1.3rem + 0.9vw, 2.1rem) / 1.12 var(--serif);
+  letter-spacing: -0.01em;
+}
+.fp-room-desc {
+  min-height: 4.9em;
+  margin-top: 0.7rem;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.63;
+}
+.fp-room .fp-btn {
+  margin-top: 1.3rem;
+}
+.fp-roomlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem 3rem;
+  margin-top: clamp(1.75rem, 3vw, 2.5rem);
+}
+.fp-roomlist h3,
+.fp-prints h3 {
+  margin-bottom: 0.7rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.fp-roomlist ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.fp-roomlist button {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.86rem;
+  line-height: 1;
+  transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+.fp-roomlist button:hover,
+.fp-roomlist button[data-hot] {
+  border-color: var(--gold);
+  background: #f6efdc;
+}
+.fp-roomlist button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.fp-prints {
+  margin-top: clamp(2rem, 3.5vw, 3rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+.fp-prints ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.25rem;
+}
+.fp-prints button {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  text-align: left;
+  transition: color 0.2s;
+}
+.fp-prints button:hover {
+  color: var(--ink);
+}
+.fp-prints img {
+  width: auto;
+  height: 7.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: #fff;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fp-prints button:hover img {
+  transform: translateY(-3px);
+}
+@media (max-width: 899px) {
+  .fp-rooms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-room-desc {
+    min-height: 0;
+  }
+  .fp-prints img {
+    height: 6rem;
+  }
+}
+
+/* ==========================================================================
+   A finished home
+   ========================================================================== */
+.fp-gallery {
+  background-color: #f1eee2;
+  background-image: var(--grain-paper), linear-gradient(180deg, #f8f6ee 0, #f2efe4 45%, #e9e5d6 100%);
+  background-size: 128px 128px, auto;
+}
+.fp-mosaic {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.fp-mosaic li {
+  aspect-ratio: 4 / 3;
+}
+.fp-mosaic li.is-lead {
+  grid-column: span 2;
+  grid-row: span 2;
+  aspect-ratio: auto;
+}
+.fp-mosaic button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--paper-2);
+}
+.fp-mosaic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fp-mosaic button:hover img {
+  transform: scale(1.04);
+}
+.fp-film-tag {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem 0.55rem 0.7rem;
+  border-radius: 4px;
+  background: rgba(27, 37, 24, 0.9);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.fp-film-tag svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: currentColor;
+}
+@media (max-width: 899px) {
+  .fp-mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .fp-mosaic li.is-lead {
+    grid-row: auto;
+    aspect-ratio: 3 / 2;
+  }
+}
+/* a plan without a video tour has one tile fewer: its last photo takes the spare cell */
+.fp-mosaic li:last-child:nth-child(even) {
+  grid-column: span 2;
+  aspect-ratio: auto;
+}
+@media (max-width: 899px) {
+  .fp-mosaic li:last-child:nth-child(even) {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ==========================================================================
+   The contents of the whole book
+   ========================================================================== */
+/* the same table as the stage, further along: grain, falling shadow, the lamp, the grid, and
+   light pooled under the words */
+.fp-index {
+  background-color: var(--dark);
+  background-image: var(--grain),
+    radial-gradient(120% 140% at 50% 45%, rgba(11, 17, 10, 0) 42%, rgba(11, 17, 10, 0.62) 100%),
+    radial-gradient(46rem 26rem at 90% -7rem, rgba(214, 180, 112, 0.17), rgba(214, 180, 112, 0) 72%),
+    var(--grid),
+    radial-gradient(58% 95% at 26% 52%, #40543a 0%, rgba(64, 84, 58, 0) 76%),
+    linear-gradient(180deg, #172216 0%, #23311e 50%, #182317 100%);
+  background-size: 128px 128px, auto, auto, var(--grid-size), auto, auto;
+  background-position: 0 0, 0 0, 0 0, 50% 0, 50% 0, 50% 0, 50% 0, 0 0, 0 0;
+  background-repeat: repeat, no-repeat, no-repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+  color: var(--cream);
+}
+.fp-index-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: clamp(2rem, 5vw, 6rem);
+  align-items: center;
+}
+.fp-index-lead h2 {
+  max-width: 15em;
+  font: 500 clamp(1.8rem, 1.2rem + 1.9vw, 2.9rem) / 1.1 var(--serif);
+  letter-spacing: -0.012em;
+}
+.fp-index-lead p {
+  max-width: 30rem;
+  margin-top: 1rem;
+  color: rgba(244, 241, 230, 0.74);
+  font-size: 1.02rem;
+  line-height: 1.6;
+}
+.fp-index-lead .fp-btn {
+  margin-top: 1.75rem;
+}
+.fp-toc li + li {
+  border-top: 1px solid rgba(244, 241, 230, 0.12);
+}
+.fp-toc button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.82rem 0;
+  color: var(--cream);
+  text-align: left;
+  transition: color 0.2s;
+}
+.fp-toc button:hover {
+  color: var(--gold-light);
+}
+.fp-toc-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font: 500 clamp(1.15rem, 1rem + 0.5vw, 1.45rem) / 1.1 var(--serif);
+  white-space: nowrap;
+}
+.fp-toc-name svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.fp-toc-dots {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 1px dotted rgba(244, 241, 230, 0.36);
+  transform: translateY(-0.25em);
+}
+.fp-toc-facts {
+  color: rgba(244, 241, 230, 0.7);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.fp-toc .is-sealed .fp-toc-name {
+  color: var(--gold-light);
+}
+@media (max-width: 899px) {
+  .fp-index-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .fp-toc-facts {
+    font-size: 0.8rem;
+  }
+  .fp-toc button {
+    gap: 0.5rem;
+  }
+}
+
+/* ==========================================================================
+   From the plan to the keys
+   ========================================================================== */
+.fp-steps {
+  background-color: #f7f5ec;
+  background-image: var(--grain-paper),
+    linear-gradient(180deg, rgba(27, 37, 24, 0.18) 0, rgba(27, 37, 24, 0.06) 0.8rem, rgba(27, 37, 24, 0) 3rem),
+    linear-gradient(180deg, #edeadc 0, #f6f3e9 22rem, #f9f8f1 100%);
+  background-size: 128px 128px, auto, auto;
+}
+.fp-steps-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(13rem, 18vw, 18rem);
+  gap: clamp(2rem, 4vw, 4.5rem);
+  align-items: start;
+}
+.fp-phases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(5, auto);
+  grid-auto-flow: column;
+  column-gap: clamp(1.5rem, 3.5vw, 4rem);
+}
+.fp-phases li {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  padding: 1.15rem 0 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+.fp-phase-n {
+  grid-row: span 2;
+  color: var(--gold-deep);
+  font: 500 1.6rem/1 var(--serif);
+}
+.fp-phases h3 {
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.fp-phases p {
+  margin-top: 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  line-height: 1.6;
+}
+.fp-handout {
+  position: sticky;
+  top: 6.5rem;
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  text-align: center;
+  transition: color 0.2s;
+}
+.fp-handout:hover {
+  color: var(--ink);
+}
+.fp-handout img {
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 1.5rem 2.5rem -1.5rem rgba(27, 37, 24, 0.5), 0 0 0 1px rgba(27, 37, 24, 0.08);
+  transform: rotate(1.5deg);
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fp-handout:hover img {
+  transform: rotate(0deg) translateY(-4px);
+}
+@media (max-width: 1023px) {
+  .fp-steps-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-handout {
+    position: static;
+    width: min(100%, 15rem);
+    margin-inline: auto;
+  }
+}
+@media (max-width: 719px) {
+  .fp-phases {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+
+/* fine print */
+.fp-fine {
+  padding: 1.5rem 0 3rem;
+  border-top: 1px solid var(--rule);
+  background: var(--grain-paper) 0 0 / 128px 128px, #f9f8f1;
+}
+.fp-fine .fp-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+}
+.fp-fine p {
+  max-width: 44rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.fp-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  transition: color 0.2s;
+}
+.fp-credit:hover {
+  color: var(--ink);
+}
+.fp-credit img {
+  width: auto;
+  height: 19px;
+}
+
+/* ==========================================================================
+   The 3D explorer, full screen (Plan3DModal.tsx)
+   ========================================================================== */
+.fp3d {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--dark);
+  animation: fp-fadein 0.25s ease-out both;
+}
+.fp3d[hidden] {
+  display: none;
+}
+.fp3d-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: var(--dark);
+}
+/* the small print stays in view under the model, and over the loading picture */
+.fp3d-note {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 0.32rem 0.9rem calc(0.34rem + env(safe-area-inset-bottom, 0px));
+  background: var(--dark);
+  color: rgba(244, 241, 230, 0.6);
+  font-size: 0.69rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.fp3d-note-sm {
+  display: none;
+}
+@media (max-width: 719px) {
+  .fp3d-note-lg {
+    display: none;
+  }
+  .fp3d-note-sm {
+    display: inline;
+  }
+}
+.fp3d-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--dark);
+  color: #fff;
+  transition: opacity 0.7s ease;
+}
+.fp3d-cover.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.fp3d-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fp3d-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(27, 37, 24, 0.5) 0%, rgba(27, 37, 24, 0) 24%, rgba(27, 37, 24, 0) 52%, rgba(27, 37, 24, 0.86) 100%);
+}
+.fp3d-cover-text {
+  position: absolute;
+  left: clamp(1.25rem, 4vw, 3.5rem);
+  right: clamp(1.25rem, 4vw, 3.5rem);
+  bottom: clamp(1.5rem, 5vh, 3.5rem);
+  z-index: 1;
+}
+.fp3d-cover-name {
+  font: 500 clamp(2.2rem, 1.4rem + 3vw, 4.2rem) / 1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.fp3d-cover-msg {
+  max-width: 30rem;
+  margin-top: 0.8rem;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.fp3d-bar {
+  width: min(22rem, 100%);
+  height: 3px;
+  margin-top: 0.9rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.26);
+}
+.fp3d-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold-light);
+  transform-origin: 0 50%;
+  transition: transform 0.45s ease-out;
+}
+.fp3d-bar i.is-waiting {
+  width: 34%;
+  animation: fp3d-wait 1.3s ease-in-out infinite alternate;
+}
+.fp3d-cancel {
+  position: absolute;
+  top: clamp(0.9rem, 2vw, 1.5rem);
+  right: clamp(0.9rem, 2vw, 1.5rem);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.8rem;
+  border-radius: 4px;
+  background: rgba(27, 37, 24, 0.86);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+.fp3d-cancel:hover {
+  background: var(--dark);
+}
+@keyframes fp3d-wait {
+  from {
+    transform: translateX(-20%);
+  }
+  to {
+    transform: translateX(215%);
+  }
+}
+@keyframes fp-fadein {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   Photo, plan-sheet and video viewer (Lightbox.tsx)
+   ========================================================================== */
+.fp-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: rgba(19, 26, 17, 0.97);
+  color: var(--cream);
+  animation: fp-fadein 0.2s ease-out both;
+}
+.fp-lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem clamp(0.75rem, 2vw, 1.5rem);
+}
+.fp-lb-count {
+  color: rgba(244, 241, 230, 0.8);
+  font-size: 0.88rem;
+}
+.fp-lb-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 4px;
+  background: rgba(244, 241, 230, 0.1);
+  color: #fff;
+  transition: background-color 0.2s;
+}
+.fp-lb-btn:hover {
+  background: rgba(244, 241, 230, 0.22);
+}
+.fp-lb-btn svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.fp-lb-prev,
+.fp-lb-next {
+  position: absolute;
+  top: 50%;
+  margin-top: -1.375rem;
+}
+.fp-lb-prev {
+  left: clamp(0.75rem, 2vw, 1.5rem);
+}
+.fp-lb-next {
+  right: clamp(0.75rem, 2vw, 1.5rem);
+}
+.fp-lb-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 clamp(0.75rem, 6vw, 6rem) 1.25rem;
+}
+.fp-lb-fig img,
+.fp-lb-fig video {
+  max-width: 100%;
+  max-height: calc(100svh - 9.5rem);
+  width: auto;
+  height: auto;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 3px;
+  animation: fp-fadein 0.3s ease-out both;
+}
+.fp-lb-fig img.is-paper {
+  background: #fff;
+}
+.fp-lb-fig figcaption {
+  max-width: 44rem;
+  margin-top: 0.9rem;
+  color: rgba(244, 241, 230, 0.82);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-align: center;
+}
+@media (max-width: 719px) {
+  .fp-lb-fig {
+    padding-inline: 0.5rem;
+    padding-bottom: 4.5rem;
+  }
+  .fp-lb-prev,
+  .fp-lb-next {
+    top: auto;
+    bottom: 0.9rem;
+  }
+  .fp-lb-fig img,
+  .fp-lb-fig video {
+    max-height: calc(100svh - 13rem);
+  }
+}
+
+/* ==========================================================================
+   Touch screens: a finger needs a bigger target than a mouse pointer does, and it leaves
+   no hover behind when it lifts
+   ========================================================================== */
+@media (pointer: coarse) {
+  .fp-views button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .fp-switch button,
+  .fp-roomlist button {
+    min-height: 40px;
+  }
+  .fp-credit {
+    padding-block: 0.65rem;
+  }
+  /* a link in a sentence keeps its line: the padding only widens where a tap lands */
+  .fp-head p a {
+    padding-block: 0.6em;
+  }
+}
+/* in the single-page layout the book is as tall as it needs to be, so its page-turn links
+   can grow too */
+@media (pointer: coarse) and (max-width: 959px), (pointer: coarse) and (max-height: 599px) {
+  .fp-pager button {
+    min-height: 40px;
+  }
+}
+/* a tablet held sideways lands in the short-screen layout, where the booklet form is
+   squeezed for a mouse: give a finger the full-height fields back when the page has room */
+@media (pointer: coarse) and (min-width: 960px) and (min-height: 680px) and (max-height: 780px) {
+  .fp-field input {
+    height: 2.75rem;
+  }
+  .fp-form .fp-btn {
+    min-height: 2.75rem;
+  }
+}
+@media (hover: none) {
+  .fp-thumbs button:hover img,
+  .fp-mosaic button:hover img,
+  .fp-prints button:hover img {
+    transform: none;
+  }
+  .fp-handout:hover img {
+    transform: rotate(1.5deg);
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: the book is simply open, and pages change at once
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .fp-cover {
+    display: none;
+  }
+  .fp-shell[data-opening] .fp-book,
+  .fp-shell[data-opening] .fp-tabs,
+  .fp-mini,
+  .fp3d,
+  .fp-lb,
+  .fp-lb-fig img,
+  .fp-lb-fig video {
+    animation: none;
+  }
+  .fp-shell[data-opening] .fp-book > .fp-page--left {
+    visibility: visible;
+  }
+  .fp-fade,
+  .fp-mini,
+  .fp-mini-cover,
+  .fp3d-cover,
+  .fp-thumbs img,
+  .fp-mosaic img,
+  .fp-prints img,
+  .fp-handout img {
+    transition: none;
+  }
+  .fp-thumbs button:hover img,
+  .fp-mosaic button:hover img,
+  .fp-prints button:hover img {
+    transform: none;
+  }
+  .fp3d-bar i.is-waiting {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
+  }
+}
