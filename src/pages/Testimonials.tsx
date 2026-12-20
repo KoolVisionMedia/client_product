@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform, useVelocity, useSpring } from 'motion/
 import SEO from '../components/SEO';
 import EventsShowcase from '../components/EventsShowcase';
 import ButtonGlow from '../components/ui/ButtonGlow';
+import { pauseVideo, playMuted, prepareAutoplay } from '../lib/video';
 
 declare global {
   interface Window {
@@ -273,8 +274,11 @@ export default function Testimonials() {
     if (!v || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[entries.length - 1].isIntersecting) v.play().catch(() => {});
-        else v.pause();
+        if (entries[entries.length - 1].isIntersecting) {
+          prepareAutoplay(v);
+          playMuted(v);
+        }
+        else pauseVideo(v);
       },
       { threshold: 0.15 }
     );

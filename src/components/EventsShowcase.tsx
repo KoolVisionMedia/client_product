@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'motion/react';
+import { pauseVideo, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 /**
  * Events card rail — the visual proof for the Community & Education section on
@@ -116,15 +117,17 @@ function EventCard({ event, index, revealed, active, anyActive, canHover, onEnte
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
+
   // Playback follows `active`, which the parent owns.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     if (active) {
+      prepareAutoplay(v);
       try { v.currentTime = 0; } catch { /* not seekable yet — fine */ }
-      v.play().catch(() => { /* autoplay blocked or aborted; poster stays */ });
+      playMuted(v); // a refused autoplay waits for the first tap; poster stays
     } else {
-      v.pause();
+      pauseVideo(v);
       try { v.currentTime = 0; } catch { /* ignore */ }
       setPlaying(false);
     }
@@ -137,6 +140,7 @@ function EventCard({ event, index, revealed, active, anyActive, canHover, onEnte
       transition={{ duration: 0.9, delay: index * 0.12, ease: EASE }}
       onMouseEnter={() => onEnter(index)}
       onMouseLeave={() => onLeave(index)}
+      data-event-card={index}
       className="group"
     >
       {/* Media frame — fixed 16:9, never resizes. Everything inside moves by
@@ -277,6 +281,33 @@ export default function EventsShowcase() {
     mq.addEventListener('change', update);
     return () => mq.removeEventListener('change', update);
   }, []);
+
+  // Touch screens have no hover: play the card that is most on screen (the
+  // card itself is observed, not the media frame, which lifts when active and
+  // would otherwise flip in and out of view at the screen edge).
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (canHover || !grid) return;
+    if (prefersSaveData() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ratios = new Map<number, number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) ratios.set(Number((e.target as HTMLElement).dataset.eventCard), e.intersectionRatio);
+        let best: number | null = null;
+        let bestRatio = 0.6;
+        ratios.forEach((r, i) => {
+          if (r >= bestRatio) {
+            best = i;
+            bestRatio = r;
+          }
+        });
+        setActiveIndex(best);
+      },
+      { threshold: [0, 0.25, 0.5, 0.6, 0.75, 0.9, 1] },
+    );
+    grid.querySelectorAll('[data-event-card]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [canHover]);
 
   const handleEnter = useCallback((index: number) => setActiveIndex(index), []);
   // Guarded so moving the pointer straight from one card to the next doesn't
