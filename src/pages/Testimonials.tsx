@@ -3,7 +3,7 @@ import { motion, useScroll, useTransform, useVelocity, useSpring } from 'motion/
 import SEO from '../components/SEO';
 import EventsShowcase from '../components/EventsShowcase';
 import ButtonGlow from '../components/ui/ButtonGlow';
-import { playMuted, prepareAutoplay } from '../lib/video';
+import { pauseVideo, playMuted, prepareAutoplay } from '../lib/video';
 
 declare global {
   interface Window {
@@ -278,7 +278,7 @@ export default function Testimonials() {
           prepareAutoplay(v);
           playMuted(v);
         }
-        else v.pause();
+        else pauseVideo(v);
       },
       { threshold: 0.15 }
     );

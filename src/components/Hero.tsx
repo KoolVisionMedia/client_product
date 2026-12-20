@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import ButtonGlow from './ui/ButtonGlow';
-import { heroVideoSize, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
+import { heroVideoSize, pauseVideo, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 export default function Hero() {
   // The background video loads after the page itself. Phones get a light,
@@ -45,7 +45,7 @@ export default function Hero() {
       ([entry]) => {
         if (entry.isIntersecting) {
           if (!userPausedRef.current) playMuted(v);
-        } else v.pause();
+        } else pauseVideo(v);
       },
       { threshold: 0.05 }
     );
@@ -96,7 +96,7 @@ export default function Hero() {
                   v.play().catch(() => {});
                 } else {
                   userPausedRef.current = true;
-                  v.pause();
+                  pauseVideo(v);
                 }
               }}
               aria-label={playing ? 'Pause background video' : 'Play background video'}

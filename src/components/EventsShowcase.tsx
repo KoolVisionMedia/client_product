@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'motion/react';
-import { playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
+import { pauseVideo, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 /**
  * Events card rail — the visual proof for the Community & Education section on
@@ -127,7 +127,7 @@ function EventCard({ event, index, revealed, active, anyActive, canHover, onEnte
       try { v.currentTime = 0; } catch { /* not seekable yet — fine */ }
       playMuted(v); // a refused autoplay waits for the first tap; poster stays
     } else {
-      v.pause();
+      pauseVideo(v);
       try { v.currentTime = 0; } catch { /* ignore */ }
       setPlaying(false);
     }

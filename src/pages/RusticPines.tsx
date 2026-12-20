@@ -10,7 +10,7 @@ import { lots, MAP_VIEWBOX, realtracsUrl, RUSTIC_PINES_SITE, rusticPinesSiteHost
 import type { Lot, LotStatus } from '../data/rusticPines';
 import ButtonGlow from '../components/ui/ButtonGlow';
 import { sendToFrontDesk } from '../lib/frontDesk';
-import { heroVideoSize, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
+import { heroVideoSize, pauseVideo, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 const PATH = '/rustic-pines';
 const NAME = 'Rustic Pines at Paris Landing';
@@ -720,7 +720,7 @@ function HeroVideo() {
         if (!v) return;
         if (entry.isIntersecting) {
           if (!userPaused.current && v.paused) playMuted(v);
-        } else if (!v.paused) v.pause();
+        } else pauseVideo(v);
       },
       { threshold: 0, rootMargin: '200px 0px' },
     );
@@ -738,7 +738,7 @@ function HeroVideo() {
       v.play().catch(() => {});
     } else {
       userPaused.current = true;
-      v.pause();
+      pauseVideo(v);
     }
   };
 

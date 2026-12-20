@@ -4,7 +4,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowRight, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { RUSTIC_PINES_PROMO as PROMO } from '../data/rusticPinesPromo';
 import ButtonGlow from './ui/ButtonGlow';
-import { playMuted, prepareAutoplay } from '../lib/video';
+import { pauseVideo, playMuted, prepareAutoplay } from '../lib/video';
 
 /**
  * Home page announcement for Rustic Pines at Paris Landing.
@@ -124,7 +124,7 @@ export default function RusticPinesIntro() {
     const io = new IntersectionObserver(
       (entries) => {
         const entry = entries[entries.length - 1]; // latest state (see above)
-        if (!entry.isIntersecting) v.pause();
+        if (!entry.isIntersecting) pauseVideo(v);
         else if (entry.intersectionRatio >= 0.25 && autoRef.current) {
           // Keep the visitor's sound choice. Muted autoplay is always allowed;
           // unmuted is allowed once they've turned sound on (a user gesture).
@@ -154,7 +154,7 @@ export default function RusticPinesIntro() {
     if (!v || v.paused) start();
     else {
       autoRef.current = false;
-      v.pause();
+      pauseVideo(v);
     }
   };
 

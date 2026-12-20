@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { lots } from '../data/rusticPines';
 import ButtonGlow from './ui/ButtonGlow';
-import { playMuted, prepareAutoplay } from '../lib/video';
+import { pauseVideo, playMuted, prepareAutoplay } from '../lib/video';
 
 /**
  * "Also available" announcement for Rustic Pines at Paris Landing, shown on the
@@ -104,7 +104,7 @@ export default function RusticPinesSpotlight() {
           prepareAutoplay(v);
           playMuted(v);
         }
-        else v.pause();
+        else pauseVideo(v);
       },
       { threshold: 0.2 }
     );

@@ -81,3 +81,10 @@ export function playMuted(v: HTMLVideoElement | null, muted = true) {
     },
   );
 }
+
+/** Pause a video and drop it from the first-tap queue (it no longer should play). */
+export function pauseVideo(v: HTMLVideoElement | null) {
+  if (!v) return;
+  blocked.delete(v);
+  v.pause();
+}
