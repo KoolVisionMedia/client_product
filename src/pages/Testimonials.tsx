@@ -3,7 +3,7 @@ import { motion, useScroll, useTransform, useVelocity, useSpring } from 'motion/
 import SEO from '../components/SEO';
 import EventsShowcase from '../components/EventsShowcase';
 import ButtonGlow from '../components/ui/ButtonGlow';
-import { prepareAutoplay } from '../lib/video';
+import { playMuted, prepareAutoplay } from '../lib/video';
 
 declare global {
   interface Window {
@@ -276,7 +276,7 @@ export default function Testimonials() {
       (entries) => {
         if (entries[entries.length - 1].isIntersecting) {
           prepareAutoplay(v);
-          v.play().catch(() => {});
+          playMuted(v);
         }
         else v.pause();
       },

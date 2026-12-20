@@ -4,7 +4,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowRight, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { RUSTIC_PINES_PROMO as PROMO } from '../data/rusticPinesPromo';
 import ButtonGlow from './ui/ButtonGlow';
-import { prepareAutoplay } from '../lib/video';
+import { playMuted, prepareAutoplay } from '../lib/video';
 
 /**
  * Home page announcement for Rustic Pines at Paris Landing.
@@ -129,7 +129,7 @@ export default function RusticPinesIntro() {
           // Keep the visitor's sound choice. Muted autoplay is always allowed;
           // unmuted is allowed once they've turned sound on (a user gesture).
           prepareAutoplay(v, mutedRef.current);
-          v.play().catch(() => {});
+          playMuted(v, mutedRef.current);
         }
       },
       { threshold: [0, 0.25] }

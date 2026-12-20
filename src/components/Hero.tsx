@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import ButtonGlow from './ui/ButtonGlow';
-import { isPhoneScreen, prefersSaveData, prepareAutoplay } from '../lib/video';
+import { heroVideoSize, playMuted, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 export default function Hero() {
   // The background video loads after the page itself. Phones get a light,
@@ -13,7 +13,7 @@ export default function Hero() {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Moving background: visitors can pause it (WCAG 2.2.2); once paused it
   // stays paused until they press play, even if it scrolls out and back.
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false) // true once the video actually plays (onPlay);
   const userPausedRef = useRef(false);
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export default function Hero() {
     // starting the multi-MB video download, so it never competes with the
     // first paint. The poster image covers the hero until then.
     const start = () =>
-      setVideoSrc(isPhoneScreen() ? '/background-video-v5-phone.mp4' : '/background-video-v5.mp4');
+      setVideoSrc(heroVideoSize() === 'portrait' ? '/background-video-v5-phone.mp4' : '/background-video-v5.mp4');
     if (document.readyState === 'complete') {
       start();
       return;
@@ -44,7 +44,7 @@ export default function Hero() {
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          if (!userPausedRef.current) v.play().catch(() => {});
+          if (!userPausedRef.current) playMuted(v);
         } else v.pause();
       },
       { threshold: 0.05 }
