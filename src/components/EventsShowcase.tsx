@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'motion/react';
+import { prefersSaveData, prepareAutoplay } from '../lib/video';
 
 /**
  * Events card rail — the visual proof for the Community & Education section on
@@ -114,13 +115,33 @@ type CardProps = {
 
 function EventCard({ event, index, revealed, active, anyActive, canHover, onEnter, onLeave }: CardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
+
+  // Phones and tablets have no hover: play the preview while the card is
+  // well inside the screen instead (one column on phones, so one at a time).
+  useEffect(() => {
+    const el = frameRef.current;
+    if (canHover || !el) return;
+    if (prefersSaveData() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry.intersectionRatio >= 0.75) onEnter(index);
+        else onLeave(index);
+      },
+      { threshold: [0, 0.75] },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [canHover, index, onEnter, onLeave]);
 
   // Playback follows `active`, which the parent owns.
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     if (active) {
+      prepareAutoplay(v);
       try { v.currentTime = 0; } catch { /* not seekable yet — fine */ }
       v.play().catch(() => { /* autoplay blocked or aborted; poster stays */ });
     } else {
@@ -142,6 +163,7 @@ function EventCard({ event, index, revealed, active, anyActive, canHover, onEnte
       {/* Media frame — fixed 16:9, never resizes. Everything inside moves by
           transform only. */}
       <motion.div
+        ref={frameRef}
         tabIndex={0}
         role="group"
         aria-label={`${event.title} — ${event.role}`}

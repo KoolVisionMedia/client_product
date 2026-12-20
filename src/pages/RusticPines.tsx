@@ -10,6 +10,7 @@ import { lots, MAP_VIEWBOX, realtracsUrl, RUSTIC_PINES_SITE, rusticPinesSiteHost
 import type { Lot, LotStatus } from '../data/rusticPines';
 import ButtonGlow from '../components/ui/ButtonGlow';
 import { sendToFrontDesk } from '../lib/frontDesk';
+import { isPhoneScreen, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 const PATH = '/rustic-pines';
 const NAME = 'Rustic Pines at Paris Landing';
@@ -650,6 +651,8 @@ function InquiryModal({ lotNumber, onClose }: { lotNumber: number; onClose: () =
 
 const HERO_CLIPS = [1, 2, 3].map((n) => ({
   src: `/assets/rustic-pines/hero-video/clip-${n}.mp4`,
+  // Phones: portrait center crop, 540x960 at 30fps (~0.6-1.4 MB vs 3.5-4 MB).
+  phoneSrc: `/assets/rustic-pines/hero-video/clip-${n}-phone.mp4`,
   // Clip 1's poster is its exact first frame (the same image as the page's still), so the
   // hand-off from still to video is invisible; the others are only seen while crossfading.
   poster: n === 1 ? HERO_SRC : `/assets/rustic-pines/hero-video/clip-${n}.webp`,
@@ -657,11 +660,12 @@ const HERO_CLIPS = [1, 2, 3].map((n) => ({
 
 /**
  * Three muted clips that play one after another behind the title, crossfading, and loop.
- * Like the home page hero: desktop/tablet only and only when motion is allowed (phones keep the
- * still photo, no multi-MB download), paused while off screen, with a pause button (WCAG 2.2.2).
+ * Like the home page hero: plays only when motion is allowed and Save-Data is off; phones get
+ * light portrait-cropped files. Paused while off screen, with a pause button (WCAG 2.2.2).
  */
 function HeroVideo() {
   const [enabled, setEnabled] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
   // The clip that is actually playing (has frames) and so may be shown. The incoming clip
@@ -679,10 +683,8 @@ function HeroVideo() {
   indexRef.current = index;
 
   useEffect(() => {
-    setEnabled(
-      window.matchMedia('(min-width: 768px)').matches &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    );
+    setPhone(isPhoneScreen());
+    setEnabled(!prefersSaveData() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }, []);
 
   // Start the active clip from the top whenever it changes.
@@ -690,6 +692,7 @@ function HeroVideo() {
     if (!enabled) return;
     const v = videos.current[index];
     if (!v) return;
+    prepareAutoplay(v);
     v.currentTime = 0;
     if (!userPaused.current && onScreen.current) v.play().catch(() => {});
   }, [index, enabled]);
@@ -747,6 +750,7 @@ function HeroVideo() {
             key={clip.src}
             ref={(el) => {
               videos.current[i] = el;
+              prepareAutoplay(el);
             }}
             muted
             playsInline
@@ -771,7 +775,7 @@ function HeroVideo() {
               zIndex: i === index ? 2 : i === prev ? 1 : 0,
             }}
           >
-            <source src={clip.src} type="video/mp4" />
+            <source src={phone ? clip.phoneSrc : clip.src} type="video/mp4" />
           </video>
         ))}
       </div>

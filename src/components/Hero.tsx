@@ -2,12 +2,14 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import ButtonGlow from './ui/ButtonGlow';
+import { isPhoneScreen, prefersSaveData, prepareAutoplay } from '../lib/video';
 
 export default function Hero() {
-  // Only load the hero video on larger screens (and when motion is allowed).
-  // Mobile visitors get the lightweight poster image instead, which avoids a
-  // multi-MB video download — the biggest mobile performance win on this page.
-  const [showVideo, setShowVideo] = useState(false);
+  // The background video loads after the page itself. Phones get a light,
+  // portrait-cropped file (~1.4 MB instead of 5 MB); Save-Data and
+  // reduced-motion visitors keep the still poster.
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const showVideo = videoSrc !== null;
   const videoRef = useRef<HTMLVideoElement>(null);
   // Moving background: visitors can pause it (WCAG 2.2.2); once paused it
   // stays paused until they press play, even if it scrolls out and back.
@@ -16,13 +18,13 @@ export default function Hero() {
 
   useEffect(() => {
     const canPlay =
-      window.matchMedia('(min-width: 768px)').matches &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      !prefersSaveData() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!canPlay) return;
     // Wait until the page has finished loading (poster, fonts, scripts) before
     // starting the multi-MB video download, so it never competes with the
     // first paint. The poster image covers the hero until then.
-    const start = () => setShowVideo(true);
+    const start = () =>
+      setVideoSrc(isPhoneScreen() ? '/background-video-v5-phone.mp4' : '/background-video-v5.mp4');
     if (document.readyState === 'complete') {
       start();
       return;
@@ -37,6 +39,7 @@ export default function Hero() {
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
+    prepareAutoplay(v);
 
     const io = new IntersectionObserver(
       ([entry]) => {
@@ -79,7 +82,7 @@ export default function Hero() {
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
             >
-              <source src="/background-video-v5.mp4" type="video/mp4" />
+              <source src={videoSrc!} type="video/mp4" />
             </video>
           )}
           {showVideo && (
